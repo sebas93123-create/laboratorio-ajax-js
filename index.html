@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Laboratorio JS y AJAX</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; line-height: 1.6; }
+        .section { border: 1px solid #ccc; padding: 15px; margin-bottom: 20px; border-radius: 5px; }
+        .box { background-color: #f9f9f9; border: 1px solid #ddd; padding: 10px; min-height: 50px; white-space: pre-wrap; word-wrap: break-word; }
+        button { padding: 8px 12px; margin: 5px 0; cursor: pointer; }
+        input[type="text"] { width: 80%; padding: 8px; }
+    </style>
+</head>
+<body>
+
+    <div class="section">
+        <h2>Ejercicios de JavaScript</h2>
+        <button onclick="ejercicioPalindromo()">1. Detectar Palíndromo</button>
+        <button onclick="ejercicioMayor()">2. Mayor de dos números</button>
+        <button onclick="ejercicioVocales()">3. Mostrar vocales de una frase</button>
+        <button onclick="ejercicioContarVocales()">4. Contar cada vocal</button>
+    </div>
+
+    <div class="section">
+        <h2>Petición AJAX</h2>
+        <label for="urlInput">URL:</label>
+        <input type="text" id="urlInput">
+        <button id="btnMostrar" onclick="realizarPeticion()">Mostrar Contenidos</button>
+
+        <h3>Estados de la petición</h3>
+        <div id="estados" class="box">No iniciada</div>
+
+        <h3>Cabeceras HTTP de la respuesta del servidor</h3>
+        <div id="cabeceras" class="box"></div>
+
+        <h3>Código de estado</h3>
+        <div id="codigoEstado" class="box"></div>
+
+        <h3>Contenidos del archivo</h3>
+        <div id="contenidos" class="box"></div>
+    </div>
+
+    <script>
+        // --- EJERCICIO 1: Detectar palíndromo  ---
+        function ejercicioPalindromo() {
+            let cadena = prompt("Introduce una frase o palabra:");
+            if (!cadena) return;
+            // Normalizamos eliminando espacios y signos de puntuación
+            let limpio = cadena.toLowerCase().replace(/[\W_]/g, '');
+            let reverso = limpio.split('').reverse().join('');
+            if (limpio === reverso) {
+                alert("La cadena es un palíndromo.");
+            } else {
+                alert("La cadena NO es un palíndromo.");
+            }
+        }
+
+        // --- EJERCICIO 2: Mayor de dos números [cite: 8] ---
+        function ejercicioMayor() {
+            let num1 = parseFloat(prompt("Introduce el primer número:"));
+            let num2 = parseFloat(prompt("Introduce el segundo número:"));
+            
+            if (isNaN(num1) || isNaN(num2)) {
+                alert("Por favor, introduce valores numéricos válidos.");
+                return;
+            }
+            if (num1 > num2) {
+                alert("El número mayor es: " + num1);
+            } else if (num2 > num1) {
+                alert("El número mayor es: " + num2);
+            } else {
+                alert("Ambos números son iguales.");
+            }
+        }
+
+        // --- EJERCICIO 3: Vocales que aparecen en la frase [cite: 9] ---
+        function ejercicioVocales() {
+            let frase = prompt("Introduce una frase:");
+            if (!frase) return;
+            
+            let vocalesEncontradas = frase.match(/[aeiouáéíóúAEIOUÁÉÍÓÚ]/g);
+            if (vocalesEncontradas) {
+                // Usamos Set para eliminar duplicados y obtener solo qué vocales aparecen
+                let vocalesUnicas = [...new Set(vocalesEncontradas.map(v => v.toLowerCase()))];
+                alert("Vocales que aparecen: " + vocalesUnicas.join(", "));
+            } else {
+                alert("No se encontraron vocales.");
+            }
+        }
+
+        // --- EJERCICIO 4: Cuántas veces aparece cada vocal [cite: 10] ---
+        function ejercicioContarVocales() {
+            let frase = prompt("Introduce una frase:");
+            if (!frase) return;
+            
+            let conteo = { a: 0, e: 0, i: 0, o: 0, u: 0 };
+            // Normalizar sin tildes para simplificar el conteo
+            let fraseNormalizada = frase.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+            
+            for (let char of fraseNormalizada) {
+                if (conteo.hasOwnProperty(char)) {
+                    conteo[char]++;
+                }
+            }
+            
+            let resultado = "Conteo de vocales:\n";
+            for (let vocal in conteo) {
+                resultado += `${vocal}: ${conteo[vocal]} veces\n`;
+            }
+            alert(resultado);
+        }
+
+        // --- EJERCICIOS AJAX ---
+        
+        // 1. Al cargar la página, mostrar URL actual 
+        window.onload = function() {
+            document.getElementById("urlInput").value = window.location.href;
+        };
+
+        // 2. Función al pulsar el botón "Mostrar Contenidos" 
+        function realizarPeticion() {
+            let url = document.getElementById("urlInput").value;
+            let estadosDiv = document.getElementById("estados");
+            let contenidosDiv = document.getElementById("contenidos");
+            let cabecerasDiv = document.getElementById("cabeceras");
+            let codigoDiv = document.getElementById("codigoEstado");
+
+            // Limpiar zonas
+            estadosDiv.innerHTML = "";
+            contenidosDiv.innerHTML = "";
+            cabecerasDiv.innerHTML = "";
+            codigoDiv.innerHTML = "";
+
+            // Crear objeto XMLHttpRequest
+            let xhr = new XMLHttpRequest();
+            
+            // Mapeo de estados
+            const mapEstados = [
+                "0: No iniciada (UNSENT)",
+                "1: Abierta / Conexión establecida (OPENED)",
+                "2: Cabeceras recibidas (HEADERS_RECEIVED)",
+                "3: Cargando / Descargando datos (LOADING)",
+                "4: Completada (DONE)"
+            ];
+
+            // Monitorear el cambio de estado 
+            xhr.onreadystatechange = function() {
+                estadosDiv.innerHTML += mapEstados[xhr.readyState] + "<br>";
+
+                if (xhr.readyState === 4) {
+                    // Mostrar código y texto de estado 
+                    codigoDiv.innerHTML = xhr.status + " " + xhr.statusText;
+                    
+                    // Mostrar cabeceras 
+                    cabecerasDiv.innerHTML = xhr.getAllResponseHeaders();
+                    
+                    // Mostrar contenidos (texto de la respuesta) 
+                    // Se usa un reemplazo básico para que el HTML se vea como texto en la caja si es necesario
+                    let contenidoEscapado = xhr.responseText.replace(/</g, "&lt;").replace(/>/g, "&gt;");
+                    contenidosDiv.innerHTML = contenidoEscapado || "Sin contenido o bloqueado por CORS.";
+                }
+            };
+
+            // Iniciar y enviar petición HTTP GET
+            xhr.open("GET", url, true);
+            xhr.send();
+        }
+    </script>
+</body>
+</html>
